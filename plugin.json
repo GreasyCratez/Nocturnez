@@ -1,0 +1,29 @@
+{
+  "name": "Nocturnez",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Nctz",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "NOCTURNZ",
+  "knobs": [
+    { "parameter": 5, "label": "Length" },
+    { "parameter": 7, "label": "Size" },
+    { "parameter": 9, "label": "Reverb" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 16, "label": "Shimmer" },
+    { "parameter": 13, "label": "High Cut" },
+    { "parameter": 6, "label": "Texture" }
+  ],
+  "file32": "VST/nocturnez-arm32.so",
+  "file64": "VST/nocturnez-arm64.so",
+  "description": "A night-blue reverb whose room runs like a tape: turn Size and the space grows or shrinks while everything that rings in it slides in pitch. Three textures, shimmer, drive, a resonant filter, an eight-step pitch sequencer and a morph.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}

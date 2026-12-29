@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "nocturnez",
+  "kind": "effect",
+  "style": "reverb",
+  "family": "Verb",
+  "tags": ["shimmer", "ambient", "sequencer", "freeze", "pedal-style", "circuit-bent"],
+  "clap": ["audio-effect", "reverb", "stereo"],
+  "vst3": "Fx|Reverb"
+}
