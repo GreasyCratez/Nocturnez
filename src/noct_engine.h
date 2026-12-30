@@ -339,6 +339,8 @@ public:
 
     // the step that sounds, 1 .. 8, 0 = none (for the lights)
     int step() const { return shown_ + 1; }
+    // how far the morph has moved, 0 .. 1: the knob and the held key together (for the moon)
+    float morphNow() const { return morphWas_ < 0.0f ? 0.0f : morphWas_; }
     // for the tests
     size_t memoryBytes() const { return mem_.bytes(); }
     bool asleep() const { return asleep_; }

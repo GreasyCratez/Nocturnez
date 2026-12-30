@@ -103,6 +103,7 @@ public:
         pick(kBClock, "b_clock", "Clock", { "STOCK", "THIRD", "SIXTH" });
         key(kBend, "b_bend", "Bend");
         { Param q = choiceParam("d_step", "Step Now", { "-", "1", "2", "3", "4", "5", "6", "7", "8" }, 0); q.automatable = false; addParam(q); }
+        { Param q = choiceParam("d_morph", "Morph Now", { "0", "1", "2", "3", "4", "5", "6", "7" }, 0); q.automatable = false; addParam(q); }
         if (numParams() != kNumParams) mpc::log("Nocturnez: parameter count mismatch");
         for (int i = 0; i < numParams() && i < kNumParams; ++i) if (std::fabs(param(i).def - kRange[i].def) > 1.0e-3f) mpc::log("Nocturnez: default of parameter %d differs", i);
         for (int p = 0; p < kNumPrograms; ++p)
@@ -167,6 +168,7 @@ public:
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
         engine_.process(v, tapsSeen_[1], presses_[2].load(std::memory_order_acquire), tapped_.load(std::memory_order_relaxed), song, inL, inR, outL, outR, ctx.numFrames);
         show(ctx.numFrames);
+        showMorph(ctx.numFrames);
     }
 
     bool formatValue(int index, float v, std::string& out) override
@@ -273,7 +275,7 @@ private:
         i.name = "Nocturnez";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('N', 'c', 't', 'z');   // == "uid" in plugin.json
-        i.version = 1000;
+        i.version = 2000;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
@@ -322,13 +324,25 @@ private:
         const float at = getNormalised(kStepTime);
         if (at != timeAt_) { timeAt_ = at; tapped_.store(0.0f); }
     }
+    void showMorph(int frames)                      // and where the moon is: the same way
+    {
+        const int now = (int)std::lround(engine_.morphNow() * (float)(kMorphFrames - 1));
+        if (quiet_ > 0) { moon_ = now; moonTold_ = false; }
+        if (getInt(kDispMorph) != moon_) set(kDispMorph, (float)moon_);
+        if (quiet_ > 0) return;
+        if ((moonWait_ -= frames) > 0 || (now == moon_ && moonTold_)) return;
+        moonWait_ = (int)(fs_ / 40.0); moon_ = now; moonTold_ = true;
+        set(kDispMorph, (float)now);
+        notifyHostParameterChanged(kDispMorph);
+    }
     void show(int frames)                           // tell the screen which step sounds: only a change, at most 40 a second
     {
         const int now = engine_.step();
+        if (quiet_ > 0) { sent_ = now; told_ = false; }                    // just after a load: the value is right at once, the host hears it later
         if (getInt(kDispStep) != sent_) set(kDispStep, (float)sent_);      // whatever a host or a program wrote there is put right
         if (quiet_ > 0) { quiet_ -= frames; return; }
-        if ((wait_ -= frames) > 0 || now == sent_) return;
-        wait_ = (int)(fs_ / 40.0); sent_ = now;
+        if ((wait_ -= frames) > 0 || (now == sent_ && told_)) return;
+        wait_ = (int)(fs_ / 40.0); sent_ = now; told_ = true;
         set(kDispStep, (float)now);
         notifyHostParameterChanged(kDispStep);
     }
@@ -345,11 +359,12 @@ private:
     double fs_ = 0.0;
     long long quiet_ = 0, sinceTap_ = 1LL << 40;
     uint32_t tapsSeen_[2] = {};
-    int sent_ = 0, wait_ = 0;
-    bool lastFav_ = false;
+    int sent_ = 0, wait_ = 0, moon_ = 0, moonWait_ = 0;
+    bool lastFav_ = false, told_ = true, moonTold_ = true;
 };
 
-// The step that sounds is for the screen only, so it is taken out of the saved state again (it is the last parameter).
+// The step that sounds and the moon's place are for the screen only, so they are taken out of the saved state again
+// (they are the last parameters).
 inline VstIntPtr nocturnezDispatcher(AEffect* e, VstInt32 op, VstInt32 index, VstIntPtr value, void* ptr, float opt)
 {
     const VstIntPtr size = gc::PresetReporting<Nocturnez>::dispatcher(e, op, index, value, ptr, opt);
@@ -358,8 +373,8 @@ inline VstIntPtr nocturnezDispatcher(AEffect* e, VstInt32 op, VstInt32 index, Vs
     if (d == nullptr || std::memcmp(d, "MPCP", 4) != 0 || d[8] != kNumParams) return size;
     VstIntPtr at = 12;
     for (int i = 0; i < kNumSound; ++i) { if (at >= size) return size; at += 9 + d[at]; }
-    if (at >= size) return size;
-    const VstIntPtr next = at + 9 + d[at];
+    VstIntPtr next = at;
+    for (int i = kNumSound; i < kNumParams; ++i) { if (next >= size) return size; next += 9 + d[next]; }
     if (next > size) return size;
     std::memmove(d + at, d + next, (size_t)(size - next));
     d[8] = (uint8_t)kNumSound;

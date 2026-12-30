@@ -39,7 +39,7 @@ PARAMS = ["Level", "Speed", "Target", "Depth", "Shape", "Length", "Texture", "Si
           "Interval", "Shim Type", "Shimmer", "Glimmer", "Drive", "Engage", "Favorite", "Infinite", "Pre-Delay", "Resonance", "Glim Gain", "Drive Gain",
           "Glide", "Scale", "Inf Input", "Run", "Rate", "Step Time", "Tap", "Step"] + STEPS + ONS + [
           "Morph Key", "Morph", "Morph Time", "M Length", "M Size", "M Shimmer", "M Reverb", "M High Cut", "M Low Cut", "M Speed", "M Depth", "M Dry",
-          "Width", "Duck", "Trails", "Save Fav", "Wow", "Slip", "Crush", "Leak", "Ice", "Owl", "Clock", "Bend", "Step Now"]
+          "Width", "Duck", "Trails", "Save Fav", "Wow", "Slip", "Crush", "Leak", "Ice", "Owl", "Clock", "Bend", "Step Now", "Morph Now"]
 P = {n: i for i, n in enumerate(PARAMS)}
 CHOICES = {"Target": ["Verb", "Pitch", "Filter"], "Shape": ["Tri", "Square", "Ramp", "Saw", "Random", "Env"], "Texture": ["Sparse", "Dense", "Diffuse"],
            "Quantize": ["Smooth", "Half Step", "Scale"], "Filter": ["Regen", "Low Pass"],
@@ -47,7 +47,8 @@ CHOICES = {"Target": ["Verb", "Pitch", "Filter"], "Shape": ["Tri", "Square", "Ra
            "Glimmer": ["Off", "High", "Low"], "Drive": ["Off", "Pre", "Post"],
            "Scale": ["Min Penta", "Maj Penta", "Major", "Dorian", "Min Blues", "Harm Minor", "Whole Tone", "Diminished"],
            "Rate": ["Free", "4 Bars", "2 Bars", "1 Bar", "1/2", "1/2T", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T", "1/32"],
-           "Clock": ["STOCK", "THIRD", "SIXTH"], "Step Now": ["-", "1", "2", "3", "4", "5", "6", "7", "8"]}
+           "Clock": ["STOCK", "THIRD", "SIXTH"], "Step Now": ["-", "1", "2", "3", "4", "5", "6", "7", "8"],
+           "Morph Now": ["0", "1", "2", "3", "4", "5", "6", "7"]}
 BOOLS = ["Engage", "Favorite", "Infinite", "Inf Input", "Run", "Tap", "Step", "Morph Key", "Trails", "Save Fav", "Bend"] + ONS
 MOMENTARY = {"Tap", "Step", "Morph Key", "Save Fav"}
 
@@ -97,14 +98,14 @@ def strip_of(frames):
 
 
 KEY_WORDS = {"Engage": ("OFF", "ON"), "Favorite": ("OFF", "RECALLED"), "Infinite": ("OFF", "HOLDING"), "Inf Input": ("OFF", "ON"), "Trails": ("OFF", "ON"), "Run": ("OFF", "RUNNING"),
-             "Tap": ("TAP", None), "Step": ("STEP", None), "Save Fav": ("SAVE", None), "Morph Key": ("HOLD", None)}
+             "Tap": ("TAP", None), "Step": ("STEP", None), "Save Fav": ("SAVE", None), "Morph Key": ("HOLD", "HOLDING")}
 
 
 def _key(p, x, y):
     off, on = KEY_WORDS[p]
     name = "".join(c for c in p.lower() if c.isalnum())
     return dict(kind="button", param=p, id="key " + p, cx=x, cy=y, w=108, h=54, sizes=[20], text=off, text_on=on, lit=(150, 255, 110) if p in ("Engage", "Run") else (186, 206, 255), ink=(232, 241, 255),
-                ink_on=(8, 20, 40), off="key_%s_off.png" % name, on="key_%s_on.png" % name, pad=9, pad_y=10, momentary=p in MOMENTARY)
+                ink_on=(8, 20, 40), off="key_%s_off.png" % name, on="key_%s_on.png" % name, pad=9, pad_y=10, momentary=p in MOMENTARY and p != "Morph Key")     # HOLD lights while the finger is on it
 
 
 def _knob(p, x, y, pre, wy, size, ww, wh=F.WIN_H):
@@ -328,7 +329,7 @@ class Page:
     def add_morph(self, save):
         bx, by, w, h = self.night(save, F.MORPH_VIEW, "morph", 1.0)
         save("morph_arc.png", strip_of([N.arc(w, h, i / (ARC_N - 1)) for i in range(ARC_N)]))
-        self.film("morph moon", "morph_arc.png", ARC_N, (bx, by, w, h), "Morph")
+        self.film("morph moon", "morph_arc.png", ARC_N, (bx, by, w, h), "Morph Now")
 
     def background(self):
         return self.ch.background()
@@ -475,7 +476,7 @@ def main():
         stext = {"Size/Pitch": "+12 st", "Texture": "Sparse", "Length": "1.33 s", "Shimmer": "20 %"}
         shots = [("PEDAL (clean)", "", None, None, None), ("PEDAL", "", 0, None, None), ("PEDAL (sequence, all lit)", "", 1, {**deep, **run}, dtext),
                  ("SOUND", "sound", 0, None, None), ("SOUND (large room)", "sound", None, deep, dtext), ("SOUND (small room)", "sound", 2, small, stext),
-                 ("DEEP", "deep", 0, None, None), ("DEEP (held)", "deep", 2, deep, dtext), ("SEQ", "seq", None, run, None), ("SEQ (stopped)", "seq", 0, None, None), ("MORPH", "morph", 1, {"Morph": .5}, {"Morph": "50 %"})]
+                 ("DEEP", "deep", 0, None, None), ("DEEP (held)", "deep", 2, deep, dtext), ("SEQ", "seq", None, run, None), ("SEQ (stopped)", "seq", 0, None, None), ("MORPH", "morph", 1, {"Morph": .5, "Morph Now": 4 / 7}, {"Morph": "50 %"}), ("MORPH (held)", "morph", 2, {"Morph Key": 1, "Morph Now": 1}, None)]
         for shot, name, q, demo, text in shots:
             pages[name].preview(bgs[name], assets, None if q is None else pages[name].rects[q], demo, text).convert("RGB").save(os.path.join(a.preview, "Nocturnez - %s.png" % shot))
         bent_board.page_with_widgets(bg_bent, bent_spec.SPEC, assets, bent_spec.DEMO).convert("RGB").save(os.path.join(a.preview, "Nocturnez - BENT.png"))

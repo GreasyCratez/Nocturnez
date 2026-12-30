@@ -5,10 +5,10 @@
 #include <algorithm>
 
 static VstTimeInfo ti;
-static int fails = 0, reports = 0, others = 0;
+static int fails = 0, reports = 0, others = 0, moons = 0;
 static VstIntPtr host(AEffect*, VstInt32 op, VstInt32 index, VstIntPtr, void*, float)
 {
-    if (op == audioMasterAutomate) { if (index == kDispStep) ++reports; else ++others; }
+    if (op == audioMasterAutomate) { if (index == kDispStep) ++reports; else if (index == kDispMorph) ++moons; else ++others; }
     if (op == audioMasterGetTime) return reinterpret_cast<VstIntPtr>(&ti);
     return op == 1 ? 2400 : 0;
 }
@@ -73,7 +73,23 @@ int main()
         u.set(kRate, 0); u.set(kRun, 1); for (int k = 0; k < 3; ++k) { u.set(kTap, 1); u.run(0.1, 0, 0); u.set(kTap, 0); u.run(0.2, 0, 0); }
         char text[64] = {}; u.e->dispatcher(u.e, effGetParamDisplay, kStepTime, 0, text, 0); CHECK(std::atoi(text) >= 295 && std::atoi(text) <= 305, "three taps 300 ms apart: Step Time says %s", text);
         u.set(kStepTime, 60); u.run(0.05, 0, 0); u.e->dispatcher(u.e, effGetParamDisplay, kStepTime, 0, text, 0); CHECK(std::atoi(text) != 300, "turning Step Time takes over again: %s", text);
-        void* chunk = nullptr; const VstIntPtr size = u.e->dispatcher(u.e, effGetChunk, 0, 0, &chunk, 0); const std::string all((char*)chunk, (size_t)size); CHECK(all.find("d_step") == std::string::npos && all.find("b_bend") != std::string::npos && all.find("NCZ1") != std::string::npos, "the display is not saved, the last control and the favourite are");
+        void* chunk = nullptr; const VstIntPtr size = u.e->dispatcher(u.e, effGetChunk, 0, 0, &chunk, 0); const std::string all((char*)chunk, (size_t)size); CHECK(all.find("d_step") == std::string::npos && all.find("d_morph") == std::string::npos && all.find("b_bend") != std::string::npos && all.find("NCZ1") != std::string::npos, "the display is not saved, the last control and the favourite are");
+    }
+
+    {   // HOLD: the moon goes across while the key is down and comes back; the screen hears about it
+        Unit u; u.run(2.5); moons = 0; others = 0;
+        u.set(kMorphKey, 1); u.run(1.5);
+        CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 7 && moons >= 5 && moons <= 7 && others == 0, "HOLD: the moon arrives (%d reports, %d others)", moons, others);
+        u.set(kMorphKey, 0); u.run(1.5);
+        CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 0, "let go: the moon is back");
+    }
+
+    {   // a project saved while the steps run: the light is right at once after loading, the host hears about it 2 s later
+        Unit u; ti.flags = kVstTempoValid; u.run(2.5); u.set(kRun, 1); u.run(0.05);
+        void* chunk = nullptr; const VstIntPtr size = u.e->dispatcher(u.e, effGetChunk, 0, 0, &chunk, 0); const std::string all((char*)chunk, (size_t)size);
+        u.set(kRun, 0); u.run(0.05); u.e->dispatcher(u.e, effSetChunk, 0, size, (void*)all.data(), 0); reports = 0; u.run(0.006);
+        CHECK(std::lround(u.e->getParameter(u.e, kDispStep) * 8) >= 1 && reports == 0, "after a load: step %ld lights at once, %d reports", std::lround(u.e->getParameter(u.e, kDispStep) * 8), reports);
+        u.run(2.2); CHECK(reports >= 1, "and the host hears about it later (%d reports)", reports);
     }
 
     // FAV: the tail tells which sound plays (long Decay = favourite, short = the panel)
