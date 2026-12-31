@@ -275,7 +275,7 @@ private:
         i.name = "Nocturnez";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('N', 'c', 't', 'z');   // == "uid" in plugin.json
-        i.version = 2000;
+        i.version = 2010;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;

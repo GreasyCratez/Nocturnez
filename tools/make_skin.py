@@ -181,7 +181,16 @@ def when(param, k, n):
     return "IndexedEnabling/%d/%d/%s" % (k, n, H(param))
 
 
+def hold_open(w, remap, momentary=False):
+    """A press-and-hold key. "Hold" keeps the touch open until the finger lifts, so ResetOnGestureEnd lets go then; with "Instant" on and off come at once."""
+    on, off = ("clear.png", "clear.png") if w["kind"] == "stomp" else (w["off"] if momentary else w["on"], w["off"])
+    data = obj(("version", 2), ("onImage", on), ("offImage", off), ("buttonId", 1), ("numButtonsInGroup", 1), ("handleName", "Data"), ("gestureBehaviour", "Hold"))
+    return entry(skin.ident(w), "Button", data, R % tuple(w["box"]), "No", "Hide", "Always", remap=remap)
+
+
 def hit(name, box, handle, idx=1, n=1, handles=()):
+    if handle.startswith("ResetOnGestureEnd/"):
+        return hold_open(dict(kind="stomp", id=name, param=name, box=box), [("Data", handle)])
     b = button_data("clear.png", "clear.png", idx, n)
     return entry(name, "Button", b, R % tuple(box), "No", "Hide", "Always", remap=[("Data", handle)], invalidating=list(handles) or None)
 
@@ -348,7 +357,7 @@ class Page:
         remap = lambda w: [("Data", ("ResetOnGestureEnd/" if w["param"] in MOMENTARY else "") + H(w["param"]))]  # noqa: E731
         out += [skin.entry_for(w, H, remap(w)) for w in lights]
         out += [pic(q) for q in self.over or ()]
-        out += [skin.entry_for(w, H, remap(w)) for w in wg if w["kind"] != "led"]
+        out += [hold_open(w, remap(w), w.get("momentary")) if w["param"] in MOMENTARY and w["kind"] in ("stomp", "button") else skin.entry_for(w, H, remap(w)) for w in wg if w["kind"] != "led"]
         out += [hit(name, box, handle, idx, n, self._handles(conds)) for name, box, handle, idx, n, conds in self.hits]
         return out
 
