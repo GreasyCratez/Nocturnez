@@ -39,7 +39,7 @@ PARAMS = ["Level", "Speed", "Target", "Depth", "Shape", "Length", "Texture", "Si
           "Interval", "Shim Type", "Shimmer", "Glimmer", "Drive", "Engage", "Favorite", "Infinite", "Pre-Delay", "Resonance", "Glim Gain", "Drive Gain",
           "Glide", "Scale", "Inf Input", "Run", "Rate", "Step Time", "Tap", "Step"] + STEPS + ONS + [
           "Morph Key", "Morph", "Morph Time", "M Length", "M Size", "M Shimmer", "M Reverb", "M High Cut", "M Low Cut", "M Speed", "M Depth", "M Dry",
-          "Width", "Duck", "Trails", "Save Fav", "Wow", "Slip", "Crush", "Leak", "Ice", "Owl", "Clock", "Bend", "Step Now", "Morph Now"]
+          "Width", "Duck", "Trails", "Save Fav", "Wow", "Slip", "Crush", "Leak", "Ice", "Owl", "Clock", "Bend", "Step Now", "Morph Now", "Morph Touch"]
 P = {n: i for i, n in enumerate(PARAMS)}
 CHOICES = {"Target": ["Verb", "Pitch", "Filter"], "Shape": ["Tri", "Square", "Ramp", "Saw", "Random", "Env"], "Texture": ["Sparse", "Dense", "Diffuse"],
            "Quantize": ["Smooth", "Half Step", "Scale"], "Filter": ["Regen", "Low Pass"],
@@ -186,6 +186,20 @@ def hold_open(w, remap, momentary=False):
     on, off = ("clear.png", "clear.png") if w["kind"] == "stomp" else (w["off"] if momentary else w["on"], w["off"])
     data = obj(("version", 2), ("onImage", on), ("offImage", off), ("buttonId", 1), ("numButtonsInGroup", 1), ("handleName", "Data"), ("gestureBehaviour", "Hold"))
     return entry(skin.ident(w), "Button", data, R % tuple(w["box"]), "No", "Hide", "Always", remap=remap)
+
+
+def hold_strip(w, edge):
+    """The morph HOLD key. A Button with ResetOnGestureEnd lets go at once on a real MPC; a clear slider holds and springs back
+    (Jitterz 0.1.2, played by the owner). Where the finger lands is the value, anything above 0 is down. The slider starts
+    `edge` px left of the key, so its zero end is never under the finger."""
+    x, y, bw, bh = w["box"]
+    name, pics = skin.ident(w), []
+    if w["kind"] != "stomp":
+        pics = [still(name + " up", w["off"], w["box"], [])]
+        pics += [still(name + word, w["on"], w["box"], ["NonZero/" + H(p)]) for p, word in (("Morph Touch", " touched"), ("Morph Key", " down"))]
+    data = obj(("version", 4), ("sliderType", "TrackAndThumb"), ("direction", "Horizontal"), ("thumbImage", "clear.png"), ("thumbTrackVisible", False),
+               ("revealedImage", ""), ("revealType", "Normal"), ("handleName", "Data"))
+    return pics + [entry(name, "Slider", data, R % (x - edge, y, bw + edge, bh), "No", "Show", "Always", remap=[("Data", "ResetOnGestureEnd/" + H("Morph Touch"))])]
 
 
 def hit(name, box, handle, idx=1, n=1, handles=()):
@@ -357,8 +371,20 @@ class Page:
         remap = lambda w: [("Data", ("ResetOnGestureEnd/" if w["param"] in MOMENTARY else "") + H(w["param"]))]  # noqa: E731
         out += [skin.entry_for(w, H, remap(w)) for w in lights]
         out += [pic(q) for q in self.over or ()]
-        out += [hold_open(w, remap(w), w.get("momentary")) if w["param"] in MOMENTARY and w["kind"] in ("stomp", "button") else skin.entry_for(w, H, remap(w)) for w in wg if w["kind"] != "led"]
-        out += [hit(name, box, handle, idx, n, self._handles(conds)) for name, box, handle, idx, n, conds in self.hits]
+        for w in wg:
+            if w["kind"] == "led":
+                continue
+            if w["param"] == "Morph Key" and w["kind"] in ("stomp", "button"):
+                out += hold_strip(w, 4)                            # inside its Q-Link frame
+            elif w["param"] in MOMENTARY and w["kind"] in ("stomp", "button"):
+                out.append(hold_open(w, remap(w), w.get("momentary")))
+            else:
+                out.append(skin.entry_for(w, H, remap(w)))
+        for name, box, handle, idx, n, conds in self.hits:
+            if handle == "ResetOnGestureEnd/" + H("Morph Key"):
+                out += hold_strip(dict(kind="stomp", id=name, param=name, box=box), 16)
+            else:
+                out.append(hit(name, box, handle, idx, n, self._handles(conds)))
         return out
 
     def preview(self, bg, assets, qrect=None, demo=None, text=None):

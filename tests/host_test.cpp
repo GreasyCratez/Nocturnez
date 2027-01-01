@@ -82,6 +82,18 @@ int main()
         CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 7 && moons >= 5 && moons <= 7 && others == 0, "HOLD: the moon arrives (%d reports, %d others)", moons, others);
         u.set(kMorphKey, 0); u.run(1.5);
         CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 0, "let go: the moon is back");
+        for (float at : { 0.03f, 0.4f, 1.0f })                                    // the key is a touch strip: the finger's place is the value
+        {
+            u.e->setParameter(u.e, kMorphTouch, at); u.run(0.7); u.e->setParameter(u.e, kMorphTouch, at * 0.9f); u.run(0.8);
+            CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 7, "touched at %.2f: the moon arrives", at);
+            u.e->setParameter(u.e, kMorphTouch, 0); u.run(1.5);
+            CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 0, "touched at %.2f, let go: the moon is back", at);
+        }
+        u.e->setParameter(u.e, kMorphTouch, 0.5f); u.run(0.1); void* chunk = nullptr; const VstIntPtr size = u.e->dispatcher(u.e, effGetChunk, 0, 0, &chunk, 0);
+        const std::string all((char*)chunk, (size_t)size); u.e->setParameter(u.e, kMorphTouch, 0); u.run(1.5);
+        u.e->dispatcher(u.e, effSetChunk, 0, size, (void*)all.data(), 0); u.run(4.0);
+        CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 0, "a project saved with a finger on HOLD does not open held");
+        u.e->setParameter(u.e, kMorphTouch, 0.6f); u.run(1.5); CHECK((int)std::lround(u.e->getParameter(u.e, kDispMorph) * 7) == 7, "and the key works after the load");
     }
 
     {   // a project saved while the steps run: the light is right at once after loading, the host hears about it 2 s later

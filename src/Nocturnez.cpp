@@ -104,6 +104,7 @@ public:
         key(kBend, "b_bend", "Bend");
         { Param q = choiceParam("d_step", "Step Now", { "-", "1", "2", "3", "4", "5", "6", "7", "8" }, 0); q.automatable = false; addParam(q); }
         { Param q = choiceParam("d_morph", "Morph Now", { "0", "1", "2", "3", "4", "5", "6", "7" }, 0); q.automatable = false; addParam(q); }
+        { Param q = floatParam("morphtouch", "Morph Touch", 0, 1, 0, "", 2); q.automatable = false; addParam(q); }      // shows a number: two words would make the touch strip a two-step switch
         if (numParams() != kNumParams) mpc::log("Nocturnez: parameter count mismatch");
         for (int i = 0; i < numParams() && i < kNumParams; ++i) if (std::fabs(param(i).def - kRange[i].def) > 1.0e-3f) mpc::log("Nocturnez: default of parameter %d differs", i);
         for (int p = 0; p < kNumPrograms; ++p)
@@ -125,6 +126,7 @@ public:
     {
         const int run = index == lastIndex_.load(std::memory_order_relaxed) + 1 ? run_.load(std::memory_order_relaxed) + 1 : 0;
         lastIndex_.store(index, std::memory_order_relaxed); run_.store(run, std::memory_order_relaxed);
+        if (index == kMorphTouch) touched_.store(true, std::memory_order_relaxed);
         const int k = index == kSave ? 0 : index == kTap ? 1 : index == kStep ? 2 : -1;
         if (k < 0) return;
         const bool on = value >= 0.5f;
@@ -157,6 +159,7 @@ public:
 
         float v[kNumParams];
         for (int i = 0; i < kNumParams; ++i) v[i] = eff_[i].load(std::memory_order_relaxed);
+        if (v[kMorphTouch] > 0.0f && touched_.load(std::memory_order_relaxed)) v[kMorphKey] = 1.0f;      // a finger anywhere on a HOLD key, not one from a saved project
         const mpc::Transport& t = ctx.transport;
         Clock song;
         song.playing = t.valid && t.playing && t.ppqValid && std::isfinite(t.ppqPos);
@@ -240,6 +243,7 @@ public:
 
     void loadExtraState(const uint8_t* data, size_t size) override
     {
+        touched_.store(false, std::memory_order_relaxed);               // the parameters are loaded before this: no finger is there
         uint32_t magic = 0, n = 0;
         float tapped = 0.0f;
         if (data == nullptr || size < 12) return;
@@ -275,7 +279,7 @@ private:
         i.name = "Nocturnez";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('N', 'c', 't', 'z');   // == "uid" in plugin.json
-        i.version = 2010;
+        i.version = 2020;
         i.isInstrument = false;
         i.numInputs = 2;
         i.numOutputs = 2;
@@ -353,7 +357,7 @@ private:
     std::atomic<uint32_t> presses_[3] = {};
     std::atomic<int> lastIndex_{ -10 }, run_{ 0 }, stage_{ kIdle };
     std::atomic<float> eff_[kNumParams], fav_[kNumFav], tapped_{ 0.0f };
-    std::atomic<bool> held_[kNumParams];
+    std::atomic<bool> held_[kNumParams], touched_{ false };
     float heldAt_[kNumParams] = {}, factory_[kNumFav] = {}, timeAt_ = -1.0f;
     Staged staged_{};
     double fs_ = 0.0;
@@ -364,7 +368,7 @@ private:
 };
 
 // The step that sounds and the moon's place are for the screen only, so they are taken out of the saved state again
-// (they are the last parameters).
+// (they stand between the sound and Morph Touch).
 inline VstIntPtr nocturnezDispatcher(AEffect* e, VstInt32 op, VstInt32 index, VstIntPtr value, void* ptr, float opt)
 {
     const VstIntPtr size = gc::PresetReporting<Nocturnez>::dispatcher(e, op, index, value, ptr, opt);
@@ -374,10 +378,10 @@ inline VstIntPtr nocturnezDispatcher(AEffect* e, VstInt32 op, VstInt32 index, Vs
     VstIntPtr at = 12;
     for (int i = 0; i < kNumSound; ++i) { if (at >= size) return size; at += 9 + d[at]; }
     VstIntPtr next = at;
-    for (int i = kNumSound; i < kNumParams; ++i) { if (next >= size) return size; next += 9 + d[next]; }
+    for (int i = kNumSound; i < kMorphTouch; ++i) { if (next >= size) return size; next += 9 + d[next]; }
     if (next > size) return size;
     std::memmove(d + at, d + next, (size_t)(size - next));
-    d[8] = (uint8_t)kNumSound;
+    d[8] = (uint8_t)(kNumParams - (kMorphTouch - kNumSound));
     return size - (next - at);
 }
 template <> inline AEffect* gc::PresetReporting<Nocturnez>::create(audioMasterCallback host)

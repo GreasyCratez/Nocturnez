@@ -28,6 +28,7 @@ enum P
     kBWow, kBSlip, kBCrush, kBLeak, kBIce, kBOwl, kBClock, kBend,                    // BENT
     kDispStep,                                                                       // display only: the step that sounds, never saved
     kDispMorph,                                                                      // display only: how far the morph has moved, never saved
+    kMorphTouch,                                                                     // the finger on a HOLD key: anything above 0 is down
     kNumParams
 };
 constexpr int kNumSound = kDispStep;             // what a project keeps
@@ -55,7 +56,7 @@ constexpr Range kRange[kNumParams] = {
     { -100, 100, 35 }, { -100, 100, 30 }, { -100, 100, 40 }, { -100, 100, 10 }, { -100, 100, 0 }, { -100, 100, 0 }, { -100, 100, 0 }, { -100, 100, 0 }, { -100, 100, 0 },
     { 0, 150, 100 }, { 0, 100, 0 }, { 0, 1, 1 }, { 0, 1, 0 },
     { 0, 100, 0 }, { 0, 100, 0 }, { 0, 100, 0 }, { 0, 100, 0 }, { 0, 100, 0 }, { 0, 100, 0 }, { 0, 2, 0 }, { 0, 1, 0 },
-    { 0, 8, 0 }, { 0, 7, 0 } };
+    { 0, 8, 0 }, { 0, 7, 0 }, { 0, 1, 0 } };
 
 // The nine knobs the morph moves, and by which offset
 constexpr int kMorphFrom[9] = { kLength, kSize, kShimmer, kReverb, kHighCut, kLowCut, kSpeed, kDepth, kDry };
